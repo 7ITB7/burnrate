@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0e0f11">
+<meta name="description" content="Burn Rate: an AI trader with $10,000 of paper money pays for its own thinking. When the money hits zero, the run ends.">
+<title>Burn Rate</title>
+<link rel="preload" href="fonts/bricolage.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/martian-700.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="app.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230e0f11'/%3E%3Cpath d='M16 5c2 5 7 7 7 13a7 7 0 0 1-14 0c0-3 2-5 3-6 0 3 2 4 3 4-1-4 0-8 1-11z' fill='%23ff6a3d'/%3E%3C/svg%3E">
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <div class="mark">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5c1.6 4 5.6 5.8 5.6 10.6a5.6 5.6 0 0 1-11.2 0c0-2.5 1.6-4 2.4-4.8 0 2.4 1.6 3.2 2.4 3.2-.8-3.2 0-6.4.8-9z" fill="#ff6a3d"/></svg>
+      Burn Rate
+    </div>
+    <span class="live" id="live"><i></i><span id="liveTxt">Connecting</span></span>
+    <span class="sp"></span>
+    <button class="icon-btn" id="openSettings" aria-label="Settings">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+    </button>
+  </header>
+
+  <main>
+    <!-- COCKPIT -->
+    <section class="view on" id="v-cockpit" aria-label="Cockpit">
+      <div class="card hero">
+        <div class="lbl">Paper balance · ETH</div>
+        <div class="eq num" id="eq"><span class="skeleton">$0,000.00</span></div>
+        <div class="chg" id="eqChg">&nbsp;</div>
+        <div class="fuel">
+          <div class="bar" id="fuelBar" role="img" aria-label="Fuel left"><div class="left"></div><div class="lost"></div><div class="tok"></div></div>
+          <div class="ticks"><span>$0</span><span>2.5k</span><span>5k</span><span>7.5k</span><span>$10k</span></div>
+          <div class="legend" id="fuelLegend"></div>
+        </div>
+      </div>
+
+      <div class="stats four" id="stats"></div>
+
+      <div class="block">
+        <div class="lbl">Black box · last thing it thought</div>
+        <div class="card tight" style="margin-top:10px"><div class="bbox" id="bbox"><span class="chip">…</span><div class="skeleton">Reading the recorder</div></div></div>
+      </div>
+
+      <div class="block" id="posBlock" hidden>
+        <div class="lbl">Open position</div>
+        <div class="card tight" style="margin-top:10px" id="pos"></div>
+      </div>
+
+      <div class="block">
+        <div class="row"><div class="lbl plain">Balance over time</div><span class="sp"></span>
+          <div class="seg" id="eqRange"><button data-h="24" aria-pressed="false">24h</button><button data-h="168" aria-pressed="false">7d</button><button data-h="0" aria-pressed="true">All</button></div></div>
+        <div class="card" style="margin-top:10px;padding:10px 10px 6px"><div class="chart" id="eqChart"></div></div>
+      </div>
+
+      <div class="block">
+        <button class="card tight" id="runwayTeaser" style="width:100%;text-align:left;display:block">
+          <div class="lbl">Runway</div>
+          <div id="runwayTeaserTxt" style="margin-top:8px;font-size:15px">Working out how long the fuel lasts…</div>
+        </button>
+      </div>
+
+      <div class="block">
+        <div class="lbl">Logbook</div>
+        <div class="card" style="margin-top:10px" id="feed"></div>
+      </div>
+
+      <p class="foot">Paper money only. Burn Rate never places real trades or moves real money. Prices come from Hyperliquid's public ETH perp feed; fees and slippage are simulated. The live sim runs on its own server every minute; this page only reads it.</p>
+    </section>
+
+    <!-- TAPE -->
+    <section class="view" id="v-tape" aria-label="Tape">
+      <h2>The tape</h2>
+      <p class="lead">Every candle and every trade. Tap a trade for its autopsy.</p>
+      <div class="card" style="padding:10px 10px 6px"><div class="chart tall" id="tapeChart"></div></div>
+      <div class="block row"><div class="lbl plain">Trades</div><span class="sp"></span>
+        <div class="seg" id="tradeFilter"><button data-f="all" aria-pressed="true">All</button><button data-f="win" aria-pressed="false">Wins</button><button data-f="loss" aria-pressed="false">Losses</button></div></div>
+      <div class="card" style="margin-top:10px;padding:4px 14px" id="trades"></div>
+    </section>
+
+    <!-- RUNWAY -->
+    <section class="view" id="v-runway" aria-label="Runway">
+      <h2 id="rwTitle">How long does the fuel last?</h2>
+      <p class="lead">I replay its real days in random order 2,000 times, take out the AI's own running cost each day, and count how many runs end at $0.</p>
+      <div class="row" style="margin:6px 0 12px"><div class="seg" id="rwBasis"><button data-b="v5" aria-pressed="true">Current rules</button><button data-b="all" aria-pressed="false">Every day</button></div></div>
+      <div class="big3" id="rwOdds"></div>
+      <div class="card block" style="padding:12px 10px 8px"><svg class="fan" id="rwFan" role="img" aria-label="Range of balances over the next 90 days"></svg>
+        <div class="legend" style="padding:0 6px"><span><i style="background:rgba(242,179,61,.35)"></i>Middle 80% of runs</span><span><i style="background:var(--amber)"></i>Typical run</span><span><i style="background:var(--ember)"></i>$0 line</span></div></div>
+      <div class="card block tight" id="rwFacts"></div>
+    </section>
+
+    <!-- REPLAY LAB -->
+    <section class="view" id="v-replay" aria-label="Replay lab">
+      <h2>Replay lab</h2>
+      <p class="lead">Move a rule and the last two weeks of real ETH candles replay through it in your browser. Nothing here touches the live sim.</p>
+      <div class="card tight" id="calib"><span class="note">Loading two weeks of 1-minute candles…</span></div>
+      <div class="card block" id="sliders"></div>
+      <div class="row block" style="gap:8px"><button class="btn primary" id="runReplay" style="flex:1" disabled>Replay</button><button class="btn" id="resetReplay">Reset</button></div>
+      <div class="card block" id="replayOut" hidden></div>
+    </section>
+
+    <!-- BOARD -->
+    <section class="view" id="v-board" aria-label="Board meeting">
+      <h2>Board meeting</h2>
+      <p class="lead">Three AI board members each pitch one rule change. Every pitch is then replayed on real candles: once on the older week to practice, once on the newer week as the exam it never saw. A chair writes up the motion for the 4:30 review.</p>
+      <div class="card" id="boardIntro"></div>
+      <div id="boardOut"></div>
+    </section>
+  </main>
+</div>
+
+<nav class="dock" aria-label="Sections">
+  <button data-v="cockpit" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 18a8 8 0 1 1 16 0"/><path d="M12 18l4-6"/><circle cx="12" cy="18" r="1.3" fill="currentColor"/></svg>Cockpit</button>
+  <button data-v="tape"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M6 4v16M12 7v10M18 5v12"/><rect x="4.5" y="8" width="3" height="7" rx=".6"/><rect x="10.5" y="10" width="3" height="4" rx=".6"/><rect x="16.5" y="7" width="3" height="6" rx=".6"/></svg>Tape</button>
+  <button data-v="runway"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M3 6c5 0 8 3 18 12"/><path d="M3 6c6 1 10 5 18 6" opacity=".5"/><path d="M3 20h18"/></svg>Runway</button>
+  <button data-v="replay"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>Replay</button>
+  <button data-v="board"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="7" cy="8" r="2.4"/><circle cx="17" cy="8" r="2.4"/><circle cx="12" cy="6" r="2.4"/><path d="M3 19c.5-3 2-4.5 4-4.5s3.5 1.5 4 4.5M13 19c.5-3 2-4.5 4-4.5s3.5 1.5 4 4.5"/></svg>Board</button>
+</nav>
+
+<div class="scrim" id="scrim"></div>
+<section class="sheet" id="autopsy" role="dialog" aria-modal="true" aria-label="Trade autopsy"></section>
+<section class="sheet" id="settings" role="dialog" aria-modal="true" aria-label="Settings"></section>
+<div class="toast" id="toast" role="status"></div>
+
+<script src="lw.js"></script>
+<script src="engine.js"></script>
+<script src="ai.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
