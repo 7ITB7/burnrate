@@ -4,7 +4,7 @@
 (function (root) {
   "use strict";
   const K = { key: "br.ai.key", model: "br.ai.model", cap: "br.ai.cap", spend: "br.ai.spend", cache: "br.ai.cache" };
-  const DEFAULT_MODEL = "google/gemini-3.8-flash";
+  const DEFAULT_MODEL = "deepseek/deepseek-v4.1-flash-1214";
   const ls = {
     get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
     set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* storage full: cache is optional */ } },
@@ -70,6 +70,7 @@
       const msg = body?.error?.message || r.statusText;
       if (r.status === 401) throw new Error("OpenRouter didn't accept the key. Check it in Settings.");
       if (r.status === 402) throw new Error("Your OpenRouter account is out of credit.");
+      if ((r.status === 400 || r.status === 404) && /model/i.test(msg)) throw new Error("OpenRouter doesn't offer the model " + model + " right now. Pick another in Settings.");
       throw new Error("OpenRouter said: " + msg);
     }
     const cost = +body?.usage?.cost || 0;
