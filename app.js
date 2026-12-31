@@ -3,7 +3,12 @@
   "use strict";
   const FEED = "https://cvvxeuloxmtttuvmispl.supabase.co/functions/v1/dash";
   const E = window.BREngine, AI = window.BRAI, LW = window.LightweightCharts;
-  const V5_START = "2026-12-09T21:30:00Z";
+  // Rule history. Older versions are fixed; newer ones are read from the strategy note ("v6 (Dec 18 4:30 PM ET ...").
+  const HISTORY = [
+    { v: 3, start: "2026-12-05T22:26:00Z", p: { max_bars: 15, stop_atr3: 1.2, reward_risk: 2, min_target_cost_mult: 2.5 } },
+    { v: 4, start: "2026-12-06T21:35:00Z", p: { max_bars: 15, stop_atr3: 1.2, reward_risk: 2, min_target_cost_mult: 6 } },
+    { v: 5, start: "2026-12-09T21:30:00Z", p: { max_bars: 30, stop_atr3: 1.2, reward_risk: 2, min_target_cost_mult: 6 } },
+  ];
   const NOTE_SAFE = "Nothing here changes the live sim. Rule changes only happen in the 4:30 PM daily review, after you OK them.";
 
   const S = { feed: null, bars: null, barsP: null, lastOk: 0, eqHours: 0, tradeFilter: "all", rwBasis: "v5", charts: {} };
@@ -55,7 +60,27 @@
   }
   const fundedTotal = () => 10000 + (+S.feed.account.top_ups || 0);
   const trades = () => S.feed.trades || [];
-  const v5Trades = () => trades().filter((t) => t.opened_at >= V5_START);
+  function timeline() {
+    const out = HISTORY.map((x) => Object.assign({}, x)), st = (S.feed && S.feed.strategy) || {};
+    const nowMs = new Date((S.feed && S.feed.now) || Date.now()).getTime(), months = "JanFebMarAprMayJunJulAugSepOctNovDec";
+    const re = /v(\d+) \((\w{3}) (\d{1,2}) (\d{1,2}):(\d{2}) ([AP]M) ET/g; let m;
+    while ((m = re.exec(st.note || ""))) {
+      const v = +m[1], mo = months.indexOf(m[2]) / 3; if (out.some((x) => x.v === v) || mo % 1 || mo < 0) continue;
+      const h = (+m[4] % 12) + (m[6] === "PM" ? 12 : 0), off = mo >= 3 && mo <= 9 ? 4 : 5;
+      let yr = new Date(nowMs).getUTCFullYear(), d = Date.UTC(yr, mo, +m[3], h + off, +m[5]);
+      if (d > nowMs) d = Date.UTC(yr - 1, mo, +m[3], h + off, +m[5]);
+      out.push({ v, start: new Date(d).toISOString().replace(".000", ""), p: null });
+    }
+    out.sort((a, b) => a.v - b.v);
+    const cur = out.find((x) => x.v === +st.version) || out[out.length - 1];
+    if (st.params) cur.p = Object.assign({}, E.DEFAULT_PARAMS, st.params);
+    for (let i = 0; i < out.length; i++) if (!out[i].p) out[i].p = Object.assign({}, i ? out[i - 1].p : E.DEFAULT_PARAMS);
+    return out;
+  }
+  const curRules = () => { const tl = timeline(), v = +((S.feed && S.feed.strategy && S.feed.strategy.version) || 0); return tl.find((x) => x.v === v) || tl[tl.length - 1]; };
+  const rulesAt = (iso) => { const tl = timeline(); let r = tl[0]; for (const x of tl) if (x.start <= iso) r = x; return r; };
+  const curStart = () => curRules().start;
+  const curTrades = () => trades().filter((t) => t.opened_at >= curStart());
 
   /* ---------- cockpit ---------- */
   function renderCockpit() {
@@ -121,8 +146,10 @@
       S.charts.eq = { c, s };
     }
     const cut = S.eqHours ? Date.now() / 1000 - S.eqHours * 3600 : 0;
-    const pts = []; let last = 0;
-    for (const [t, v] of S.feed.snaps || []) { const tt = Math.floor(t) + tz; if (t < cut || tt <= last) continue; pts.push({ time: tt, value: +v }); last = tt; }
+    const raw = (S.feed.snaps || []).filter((p) => p[0] >= cut);
+    const span = raw.length ? raw[raw.length - 1][0] - raw[0][0] : 0, step = Math.max(60, span / 500);
+    const pts = []; let last = -Infinity;
+    raw.forEach(([t, v], i) => { if (t - last < step && i < raw.length - 1) return; const tt = Math.floor(t) + tz; if (pts.length && tt <= pts[pts.length - 1].time) return; pts.push({ time: tt, value: +v }); last = t; });
     S.charts.eq.s.setData(pts); S.charts.eq.c.timeScale().fitContent();
   }
 
@@ -142,8 +169,8 @@
   /* ---------- runway ---------- */
   function runwayModel(basis) {
     const f = S.feed, now = f.now || new Date().toISOString();
-    const start = basis === "v5" ? V5_START : f.started_at;
-    const list = basis === "v5" ? v5Trades() : trades();
+    const start = basis === "v5" ? curStart() : f.started_at;
+    const list = basis === "v5" ? curTrades() : trades();
     const days = E.dailyPnl(list, start, now);
     const alive = Math.max(1, (Date.now() - new Date(f.started_at)) / 864e5);
     const burn = +f.account.token_costs / alive;
@@ -227,7 +254,7 @@
   }
 
   /* ---------- autopsy ---------- */
-  function realMaxBars(t) { return t.opened_at >= V5_START ? 30 : 15; }
+  function realMaxBars(t) { return rulesAt(t.opened_at).p.max_bars; }
   async function openAutopsy(id) {
     const t = trades().find((x) => String(x.id) === String(id)); if (!t) return;
     const sh = $("#autopsy");
@@ -316,7 +343,7 @@
     const sys = `You are a blunt trading coach doing a post-mortem on ONE paper trade made by a rule-based ETH scalper (1-minute candles, 1x, simulated fees 0.045% per side plus 0.02% slippage). Use only the numbers given; never invent prices. Answer in plain English for someone with no trading background. Return JSON only: {"cause":"rules"|"market"|"fees"|"timing","headline":"max 12 words","story":"2-3 short sentences on what happened","lesson":"1 sentence","rule_change":"one concrete change to max_bars, stop_atr3, reward_risk or min_target_cost_mult, or 'none'"}`;
     const user = JSON.stringify({
       trade: { id: t.id, side: t.side, opened_at: t.opened_at, minutes_held: Math.round((sec(t.closed_at) - sec(t.opened_at)) / 60), entry: +(+t.entry).toFixed(2), exit: +(+t.exit).toFixed(2), size_eth: +(+t.size).toFixed(3), pnl: +(+t.pnl).toFixed(2), fees: +(+t.fees).toFixed(2), exit_reason: t.exit_reason, entry_reason: t.entry_reason, stop_distance_usd: +stopDist.toFixed(2) },
-      rules_at_the_time: { max_minutes: realMaxBars(t), stop: "1.2x 3-minute ATR or 2x round-trip cost", target: "2x stop", fee_gate: t.opened_at >= "2026-12-06T21:32" ? "target must be >= 6x round-trip cost" : "target >= 2.5x cost" },
+      rules_at_the_time: { max_minutes: realMaxBars(t), stop: "1.2x 3-minute ATR or 2x round-trip cost", target: "2x stop", fee_gate: `target must be >= ${rulesAt(t.opened_at).p.min_target_cost_mult}x round-trip cost`, rules_version: rulesAt(t.opened_at).v },
       excursion: real ? { best_R_in_favor: +real.mfeR.toFixed(2), worst_R_against: +real.maeR.toFixed(2) } : "unknown",
       what_ifs: res.filter((r) => r.o && r.o.pnl !== null).map((r) => ({ variant: r.n, result: r.o.why, minutes: r.o.minutes, pnl: +r.o.pnl.toFixed(2) })),
     });
@@ -358,23 +385,25 @@
     $("#runReplay").disabled = false;
     if (S.calibDone) return;
     await sleep(30);
-    const real = v5Trades();
-    const r = E.replay(bars, { params: liveParams(), equity: startEquity(V5_START), from: sec(V5_START) });
+    const cr = curRules(), fromS = Math.max(sec(cr.start), bars[Math.min(bars.length - 1, 240)].ts), fromIso = new Date(fromS * 1000).toISOString();
+    const real = curTrades().filter((t) => t.opened_at >= fromIso);
+    const r = E.replay(bars, { params: liveParams(), equity: startEquity(fromIso), from: fromS });
     const cal = E.calibrate(r.trades, real);
     S.calibDone = true;
     const realNet = real.reduce((s, t) => s + +t.pnl, 0);
-    $("#calib").innerHTML = `<div class="lbl">Does the replay match reality?</div><p style="margin:10px 0 4px"><b class="num">${cal.matched}</b> of the <b class="num">${cal.real}</b> real trades since the current rules began (${shortDay(V5_START)}) show up in the replay at the same minute and side.</p>
+    const since = fromS > sec(cr.start) ? `since ${shortDay(fromIso)}, the oldest candles I keep` : `since rules v${cr.v} began on ${shortDay(cr.start)}`;
+    $("#calib").innerHTML = `<div class="lbl">Does the replay match reality?</div><p style="margin:10px 0 4px">${real.length ? `<b class="num">${cal.matched}</b> of the <b class="num">${cal.real}</b> real trades ${since} show up in the replay at the same minute and side.` : `No real trades ${since} to compare with yet.`}</p>
       <p class="note">Replay: ${r.stats.n} trades, ${signed(r.stats.net)}. Real: ${real.length} trades, ${signed(realNet)}. Small gaps come from minutes the live runner missed and from candle data that was patched later.</p>`;
   }
   async function runReplay() {
     const bars = await loadBars(); const b = $("#runReplay"); b.disabled = true; b.innerHTML = '<span class="spin"></span>'; await sleep(20);
-    const from = sec(V5_START), eq0 = startEquity(V5_START);
+    const from = Math.max(sec(curStart()), bars[Math.min(bars.length - 1, 240)].ts), eq0 = startEquity(new Date(from * 1000).toISOString());
     const base = E.replay(bars, { params: liveParams(), equity: eq0, from }), alt = E.replay(bars, { params: draft, equity: eq0, from });
     b.disabled = false; b.textContent = "Replay";
     const A = base.stats, B = alt.stats;
     const row = (n, a, bb, f, better) => `<div>${n}</div><div class="num muted">${f(a)}</div><div class="num ${better === undefined ? "" : better ? "up" : "down"}">${f(bb)}</div>`;
     const out = $("#replayOut"); out.hidden = false;
-    out.innerHTML = `<div class="lbl">Since ${shortDay(V5_START)} · ${(bars.length / 1440).toFixed(0)} days of candles</div>
+    out.innerHTML = `<div class="lbl">Since ${shortDay(from * 1000)} · rules v${curRules().v} vs your version</div>
       <svg class="eqc" id="eqc" style="margin-top:10px"></svg>
       <div class="legend"><span><i style="background:var(--dim)"></i>Live rules</span><span><i style="background:var(--amber)"></i>Your version</span></div>
       <div class="compare" style="margin-top:12px"><div>&nbsp;</div><div>Live</div><div>Yours</div>
@@ -384,7 +413,7 @@
       </div><p class="note" style="margin-top:12px">${B.net > A.net ? "Better on these two weeks. That alone doesn't prove it works going forward: the Board tab tests changes on a week the idea never saw." : "Not better than the live rules on these candles."}</p>
       <button class="btn small" id="copyDraft" style="margin-top:4px">Copy as a note for the 4:30 review</button>`;
     drawCompare($("#eqc"), base.equity, alt.equity);
-    $("#copyDraft").onclick = () => copy(`Burn Rate replay test: ${Object.entries(draft).map(([k, v]) => `${k} ${v}`).join(", ")} (live: ${Object.entries(liveParams()).map(([k, v]) => `${k} ${v}`).join(", ")}). Since ${shortDay(V5_START)}: ${B.n} trades, ${signed(B.net)} vs live ${signed(A.net)}. Please consider this in the daily review.`);
+    $("#copyDraft").onclick = () => copy(`Burn Rate replay test: ${Object.entries(draft).map(([k, v]) => `${k} ${v}`).join(", ")} (live: ${Object.entries(liveParams()).map(([k, v]) => `${k} ${v}`).join(", ")}). Since ${shortDay(from * 1000)}: ${B.n} trades, ${signed(B.net)} vs live ${signed(A.net)}. Please consider this in the daily review.`);
   }
   function drawCompare(svg, a, b) {
     const W = 340, H = 170, P = 8; svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
@@ -431,7 +460,7 @@
     $("#freeSweep").onclick = freeSweep;
   }
   function realSummary() {
-    const list = v5Trades(), by = (r) => list.filter((t) => t.exit_reason === r);
+    const list = curTrades(), by = (r) => list.filter((t) => t.exit_reason === r);
     const sum = (a) => +a.reduce((s, t) => s + +t.pnl, 0).toFixed(2);
     return { trades: list.length, net: sum(list), fees: +list.reduce((s, t) => s + +t.fees, 0).toFixed(2), stops: { n: by("stop").length, pnl: sum(by("stop")) }, targets: { n: by("take_profit").length, pnl: sum(by("take_profit")) }, time_stops: { n: by("time_stop").length, pnl: sum(by("time_stop")) } };
   }
