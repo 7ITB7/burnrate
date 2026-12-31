@@ -156,6 +156,10 @@ input[type=range]::-moz-range-thumb { width: 18px; height: 18px; border-radius: 
 .compare > div { padding: 10px 0; border-top: 1px solid var(--line); }
 .compare > div:nth-child(-n+3) { border-top: 0; color: var(--mute); font-size: 10.5px; text-transform: uppercase; letter-spacing: .08em; }
 .compare > div:nth-child(3n+2), .compare > div:nth-child(3n) { text-align: right; padding-left: 14px; }
+.facts { display: grid; grid-template-columns: 1fr auto; font: 400 13px/1.3 var(--mono); }
+.facts > div { padding: 10px 0; border-top: 1px solid var(--line); }
+.facts > div:nth-child(-n+2) { border-top: 0; }
+.facts > div:nth-child(even) { text-align: right; padding-left: 14px; }
 svg.eqc { width: 100%; height: 170px; display: block; }
 .note { font-size: 13px; color: var(--mute); }
 .pill { display: inline-block; font: 400 11px/1 var(--mono); padding: 6px 9px; border-radius: 99px; background: var(--s2); border: 1px solid var(--line); color: var(--tx2); }

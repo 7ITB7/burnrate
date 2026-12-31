@@ -194,8 +194,7 @@
     drawFan(m.fan);
     const best = Math.max(...m.days), worst = Math.min(...m.days);
     $("#rwFacts").innerHTML = m.days.length < 3 ? `<p class="note">Only ${m.days.length} full day(s) under this basis so far, so these odds are shaky.</p>` :
-      `<div class="compare" style="grid-template-columns:1fr auto">
-        <div>Basis</div><div></div>
+      `<div class="facts">
         <div>Days sampled</div><div class="num">${m.days.length} (since ${shortDay(m.start)})</div>
         <div>Average day, after AI cost</div><div class="num ${cls(m.meanPerDay)}">${signed(m.meanPerDay)}</div>
         <div>Best day</div><div class="num up">${signed(best)}</div>
@@ -450,8 +449,8 @@
     S.baseRes = testParams(bars, w, liveParams());
     const B = S.baseRes;
     intro.innerHTML = `<div class="lbl">Live rules on the two test weeks</div>
-      <div class="verdict" style="margin-top:10px"><div>Practice · ${shortDay(w.start * 1000)}–${shortDay(w.mid * 1000)}<b class="${cls(B.practice.net)}">${signed(B.practice.net)}</b>${B.practice.n} trades</div>
-      <div>Exam · ${shortDay(w.mid * 1000)}–${shortDay(w.end * 1000)}<b class="${cls(B.exam.net)}">${signed(B.exam.net)}</b>${B.exam.n} trades</div></div>
+      <div class="verdict" style="margin-top:10px"><div>Practice · ${shortDay(w.start * 1000)}–${shortDay(w.mid * 1000)}<b class="${cls(B.practice.net)}">${signed(B.practice.net)}</b>${B.practice.n} trade${B.practice.n === 1 ? "" : "s"}</div>
+      <div>Exam · ${shortDay(w.mid * 1000)}–${shortDay(w.end * 1000)}<b class="${cls(B.exam.net)}">${signed(B.exam.net)}</b>${B.exam.n} trade${B.exam.n === 1 ? "" : "s"}</div></div>${B.practice.n + B.exam.n < 30 ? `<p class="note warn" style="margin-top:10px">Only ${B.practice.n + B.exam.n} trades across both weeks, so any winner here could easily be luck.</p>` : ""}
       <p class="note" style="margin-top:10px">Each week starts fresh at $10,000 so they compare fairly. The board only sees the practice week. ${esc(NOTE_SAFE)}</p>
       <div class="row" style="gap:8px;margin-top:6px;flex-wrap:wrap">
         <button class="btn primary" id="callMeeting" style="flex:1">${AI.hasKey() ? "Call the meeting" : "Add your AI key to call the meeting"}</button>
